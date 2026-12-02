@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#04060f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Космосвязь</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#04060f; --panel:rgba(12,20,40,.84); --line:rgba(140,180,240,.18);
+  --txt:#e6efff; --mut:#8fa5c8; --cy:#38e8ff; --vi:#7c6cff; --gold:#ffd257; --red:#ff6b7a; --ok:#7dffc4;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  user-select:none;-webkit-user-select:none;touch-action:none}
+#game{position:fixed;inset:0;overflow:hidden}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+
+/* HUD */
+.hud{position:absolute;top:0;left:0;right:0;z-index:10;pointer-events:none;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
+.hud-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hud-btns{display:flex;gap:8px;pointer-events:none}
+.title{display:flex;flex-direction:column;min-width:0}
+.lvl{font-weight:800;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--cy);white-space:nowrap}
+.lvl-name{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{pointer-events:auto;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel);color:var(--txt);font-size:18px;display:grid;place-items:center;cursor:pointer;flex:none}
+#speedTxt{color:var(--cy);font-weight:700}
+.stat{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:10px;
+  font-weight:600;font-variant-numeric:tabular-nums}
+.bar{height:7px;border-radius:4px;background:rgba(120,160,220,.14);margin-top:6px;overflow:hidden}
+.bar.thin{height:3px}
+.fill{height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--cy),var(--vi));transition:width .12s linear}
+.fill.bat{background:linear-gradient(90deg,var(--gold),var(--red))}
+.hint{font-size:12px;color:#6f84a8;margin-top:8px;min-height:16px;line-height:16px}
+
+/* Панель управления */
+.panel{position:absolute;bottom:0;left:0;right:0;z-index:10;
+  padding:12px 12px calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,var(--bg) 62%,rgba(4,6,15,.85) 85%,rgba(4,6,15,0))}
+.chans{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.ch{--c:var(--cy);display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px;
+  border-radius:14px;cursor:pointer;font:inherit;border:1px solid var(--line);
+  background:rgba(15,23,43,.9);color:var(--mut);transition:all .18s}
+.ch .ic{font-size:16px;line-height:1}
+.ch .n{font-weight:800;font-size:12px;color:var(--txt)}
+.ch .s{font-size:10px;opacity:.7;font-variant-numeric:tabular-nums}
+.ch .limit{font-size:11px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
+.ch.on{border-color:var(--c);background:linear-gradient(160deg,rgba(40,56,96,.95),rgba(18,26,50,.95));
+  box-shadow:0 0 0 1px var(--c),0 0 22px -6px var(--c)}
+.ch.on .n{color:#fff}
+.ch.empty{opacity:.45}
+.btns{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px}
+.btn{padding:13px 6px;border-radius:14px;border:none;font:inherit;font-weight:800;font-size:14px;cursor:pointer;transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:rgba(120,160,220,.1);color:#a9c0e4;border:1px solid var(--line)}
+.btn.go{background:linear-gradient(135deg,#2ad8ff,#7a5cff);color:#04121f;box-shadow:0 10px 24px -12px #2ad8ff}
+
+/* Оверлеи */
+.overlay{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
+  padding:20px;background:rgba(4,6,15,.82);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.overlay.show{display:flex}
+.card{width:100%;max-width:400px;max-height:86vh;display:flex;flex-direction:column;padding:22px 20px;
+  border-radius:22px;background:linear-gradient(170deg,#101a33,#0a1224);border:1px solid var(--line);
+  box-shadow:0 30px 80px -30px #000;animation:pop .24s ease-out}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+.card h2{margin:0 0 8px;font-size:20px}
+.card p{margin:0 0 16px;color:var(--mut);font-size:14px;line-height:1.55}
+.card .btn{width:100%}
+.card .btn + .btn{margin-top:8px}
+
+/* Таблица уровней */
+.tbl-wrap{overflow:auto;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;flex:1;min-height:0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:#0d1730;color:var(--mut);font-size:10.5px;text-transform:uppercase;
+  letter-spacing:.06em;padding:9px 8px;text-align:left;font-weight:700}
+td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
+td.num{width:28px;color:var(--mut);font-variant-numeric:tabular-nums}
+td.name{font-weight:700}
+td.name small{display:block;font-weight:400;font-size:11.5px;color:var(--mut);line-height:1.4;margin-top:3px}
+td.quo{white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;color:var(--mut)}
+td.req{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--cy);font-weight:700}
+tr.row{cursor:pointer}
+tr.row:active{background:rgba(120,160,220,.08)}
+tr.row.cur td.name{color:var(--cy)}
+tr.lock{opacity:.4}
+.tag{display:inline-block;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;margin-top:4px;white-space:nowrap}
+.tag.done{background:rgba(125,255,196,.14);color:var(--ok)}
+.tag.cur{background:rgba(56,232,255,.14);color:var(--cy)}
+.tag.lock{background:rgba(120,160,220,.12);color:var(--mut)}
+
+.toast{position:absolute;left:50%;top:46%;z-index:15;pointer-events:none;transform:translate(-50%,-50%) scale(.92);
+  opacity:0;transition:.22s;padding:10px 18px;border-radius:12px;font-size:13px;font-weight:600;
+  background:rgba(255,90,110,.14);border:1px solid rgba(255,130,150,.45);color:#ffc0c8;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+</style>
+</head>
+<body>
+
+<div id="game">
+  <canvas id="c"></canvas>
+
+  <div class="hud">
+    <div class="hud-top">
+      <div class="title">
+        <div class="lvl" id="lvlTag">Уровень 1</div>
+        <div class="lvl-name" id="lvlName">Орбита Земли</div>
+      </div>
+      <div class="hud-btns">
+        <button class="icon-btn" id="sndBtn" aria-label="Звук">🔊</button>
+        <button class="icon-btn" id="menuBtn" aria-label="Уровни">☰</button>
+      </div>
+    </div>
+    <div class="stat"><span id="statTxt">0 / 8 Гбит</span><span id="speedTxt">⚡ — Гбит/с</span><span id="relayTxt">0 спутников</span></div>
+    <div class="bar"><div class="fill" id="progFill"></div></div>
+    <div class="bar thin"><div class="fill bat" id="batFill"></div></div>
+    <div class="hint" id="hintTxt"></div>
+  </div>
+
+  <div class="panel">
+    <div class="chans" id="chans"></div>
+    <div class="btns">
+      <button class="btn ghost" id="undoBtn">Назад</button>
+      <button class="btn ghost" id="resetBtn">Сброс</button>
+      <button class="btn go" id="startBtn">Передать</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <h2 id="ovTitle"></h2>
+      <p id="ovText"></p>
+      <button class="btn go" id="ovBtn">Далее</button>
+      <button class="btn ghost" id="ovAlt">Таблица уровней</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="tableOv">
+    <div class="card">
+      <h2>Уровни</h2>
+      <p>Квоты — сколько спутников каждой технологии можно поставить. Каждые 3 уровня квоты растут на 1.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>№</th><th>Уровень</th><th>Квоты</th><th>Цель</th></tr>
+          </thead>
+          <tbody id="lvlRows"></tbody>
+        </table>
+      </div>
+      <button class="btn ghost" id="tableClose">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+// ==========================================
+// TELEGRAM WEB APP
+// ==========================================
+try {
+  if (window.Telegram && window.Telegram.WebApp) {
+    const tg = window.Telegram.WebApp;
+    if (tg.ready) tg.ready();
+    if (tg.expand) tg.expand();
+    if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+    if (tg.setHeaderColor) tg.setHeaderColor('#04060f');
+    if (tg.setBackgroundColor) tg.setBackgroundColor('#04060f');
+  }
+} catch(e) { /* вне Telegram работаем без API */ }
+
+// ==========================================
+// ТЕХНОЛОГИИ
+// ==========================================
+// pass — проходит ли сквозь планеты, jam — множитель скорости под помехами квазара
+const TECH = {
+  radio:    { name:'Радио',    icon:'📡', rate:1.0, range:260, battery:25, jam:0.7, pass:false, color:'#38e8ff', sub:'×1 · 260м · 25с' },
+  laser:    { name:'Лазер',    icon:'✦',  rate:2.0, range:195, battery:15, jam:0.4, pass:false, color:'#ff5c8a', sub:'×2 · 195м · 15с' },
+  neutrino: { name:'Нейтрино', icon:'◈',  rate:3.5, range:145, battery:9,  jam:1.0, pass:true,  color:'#b46cff', sub:'×3.5 · 145м · 9с' }
+};
+const TECH_KEYS = ['radio', 'laser', 'neutrino'];
+
+// Зазоры (px): между объектами и между спутником и поверхностью
+// Каждый хоп (звено цепи) оставляет 92% скорости
+const HOP_EFF = 0.92;
+const OBJ_GAP = 18;
+const ORBIT_GAP = 8;
+
+// Наземные станции: поддерживают любую технологию, дальность ограничивает спутник
+const GROUND = { range:260, rate:3.5, jam:1.0, pass:true, color:null };
+
+// Старт: 5 / 2 / 1. Каждые 3 уровня — +1 к каждой технологии
+function quotaFor(levelIdx){
+  const b = Math.floor(levelIdx / 3);
+  return { radio: 5 + b, laser: 2 + b, neutrino: 1 + b };
+}
+
+// ==========================================
+// УРОВНИ
+// ==========================================
+// ==========================================
+// КАРТА ПЛАНЕТ И КОСМОСА: каталог объектов (r — радиус в долях ширины экрана)
+// ==========================================
+const OBJECTS = {
+  moon:      { t:'planet',    name:'Луна',        r:.045, c1:'#d9d9de', c2:'#4a4a52', g:0 },
+  mercury:   { t:'planet',    name:'Меркурий',    r:.05,  c1:'#b8aa9c', c2:'#4b4036', g:0 },
+  venus:     { t:'planet',    name:'Венера',      r:.07,  c1:'#f2c98a', c2:'#6b4a1e', g:0 },
+  mars:      { t:'planet',    name:'Марс',        r:.062, c1:'#e2703a', c2:'#4a1706', g:0 },
+  ceres:     { t:'planet',    name:'Церера',      r:.035, c1:'#9aa4b2', c2:'#2b3038', g:0 },
+  jupiter:   { t:'planet',    name:'Юпитер',      r:.13,  c1:'#e8b27a', c2:'#6b3a15', g:1.5 },
+  saturn:    { t:'planet',    name:'Сатурн',      r:.10,  c1:'#e6d49a', c2:'#5a4a1f', g:1, ring:true },
+  uranus:    { t:'planet',    name:'Уран',        r:.08,  c1:'#8be3e8', c2:'#14505a', g:.5 },
+  neptune:   { t:'planet',    name:'Нептун',      r:.08,  c1:'#5b7cff', c2:'#0a1a4a', g:.5 },
+  blackhole: { t:'blackhole', name:'Чёрная дыра', r:.07,  g:3 },
+  quasar:    { t:'quasar',    name:'Квазар',      r:.03,  jr:.25 },
+  pulsar:    { t:'quasar',    name:'Пульсар',     r:.025, jr:.18 }
+};
+
+// Что ощущает спутник в области объекта: drain — расход заряда, slow — замедление передачи
+OBJECTS.jupiter.fx   = { label:'радиация',   drain:1.5 };
+OBJECTS.saturn.fx    = { label:'радиация',   drain:1.3 };
+OBJECTS.uranus.fx    = { label:'холод',      drain:1.2 };
+OBJECTS.neptune.fx   = { label:'холод',      drain:1.2 };
+OBJECTS.blackhole.fx = { label:'замедление', drain:1.2, slow:0.6 };
+OBJECTS.quasar.fx    = { label:'помехи',     drain:1.4 };
+OBJECTS.pulsar.fx    = { label:'помехи',     drain:1.4 };
+
+// Поставить объект из каталога: x, y — доли поля, mx — размах движения, ms — скорость
+function B(key, x, y, mx, ms){
+  return Object.assign({}, OBJECTS[key], { key:key, x:x, y:y, mx:mx || 0, ms:ms || 0 });
+}
+
+const LEVELS = [
+  { name:'Орбита Земли', req:6,
+    hint:'Ты в центре. Строй цепь до цели: каждый хоп (звено) оставляет 92% скорости.',
+    bodies:[] },
+  { name:'Луна', req:8,
+    hint:'Рядом с телом спутник выходит на орбиту и кружит вокруг него.',
+    bodies:[ B('moon',.5,.35,.2,.5) ] },
+  { name:'Марс и Венера', req:10,
+    hint:'Между двумя телами спутник тянут оба — орбита смещается к более сильному.',
+    bodies:[ B('mars',.3,.3,.15,.8), B('venus',.7,.4,.1,-.6) ] },
+  { name:'Пояс астероидов', req:12,
+    hint:'Три малых тела движутся. Ищи окно для сигнала.',
+    bodies:[ B('ceres',.2,.25,.1,1.2), B('ceres',.5,.25,.2,.9), B('ceres',.8,.25,.1,-1.1) ] },
+  { name:'Юпитер', req:14,
+    hint:'Гигант держит спутники на широкой орбите.',
+    bodies:[ B('jupiter',.5,.35,.15,.3) ] },
+  { name:'Чёрная дыра', req:15,
+    hint:'Дыра движется и блокирует сигнал. Орбитам не даёт войти внутрь.',
+    bodies:[ B('blackhole',.5,.35,.2,.4) ] },
+  { name:'Квазар и Нептун', req:16,
+    hint:'Квазар глушит сигнал. Нейтрино почти не страдает от помех.',
+    bodies:[ B('quasar',.3,.3,.15,-.7), B('neptune',.7,.3,.1,.5) ] },
+  { name:'Галактика', req:17,
+    hint:'Всё движется. Удачи, связист.',
+    bodies:[ B('blackhole',.3,.35,.15,.5), B('uranus',.7,.2,.1,-.6), B('quasar',.5,.4,.2,.8) ] },
+  { name:'Меркурий и Венера', req:16,
+    hint:'Две планеты быстро кружат. Нейтрино пролетит сквозь них, радио — нет.',
+    bodies:[ B('mercury',.25,.3,.25,1.4), B('venus',.75,.55,.25,-1.4) ] },
+  { name:'Двойной квазар', req:17,
+    hint:'Два квазара глушат сигнал в разных местах. Выбирай, где пройти.',
+    bodies:[ B('quasar',.25,.25,.1,.6), B('quasar',.75,.5,.1,-.6) ] },
+  { name:'Сатурн', req:17,
+    hint:'Большая планета в центре и две Луны по краям.',
+    bodies:[ B('saturn',.5,.4,.05,.4), B('moon',.15,.2), B('moon',.85,.2) ] },
+  { name:'Пульсар', req:18,
+    hint:'Чёрная дыра и пульсар рядом. Смешивай технологии по маршруту.',
+    bodies:[ B('blackhole',.2,.3,.2,.9), B('pulsar',.7,.4,.15,.5) ] },
+  { name:'Уран и Нептун', req:18,
+    hint:'Два ледяных гиганта: один стоит, другой движется.',
+    bodies:[ B('neptune',.3,.25), B('uranus',.7,.5,.2,.7) ] },
+  { name:'Двойная дыра', req:18,
+    hint:'Две дыры и маленькая Церера между ними.',
+    bodies:[ B('blackhole',.25,.3,.15,.6), B('blackhole',.75,.45,.15,-.5), B('ceres',.5,.2,.1,1.1) ] },
+  { name:'Ядро галактики', req:19,
+    hint:'Всё вместе. Удачи.',
+    bodies:[ B('blackhole',.5,.5,.25,.4), B('quasar',.25,.25,.1,.8), B('quasar',.75,.3,.1,-.8), B('saturn',.5,.2) ] }
+];
+
+// Прогресс: до какого уровня открыт доступ и какие пройдены
+const PROG = { unlocked: 0, done: {} };
+
+// ==========================================
+// ЗВУК: всё синтезируется в браузере, файлы не нужны
+// ==========================================
+const Snd = (function(){
+  let ac = null, master = null, musicBus = null, sfxBus = null, fx = null, rv = null;
+  let muted = false, timer = null, nextT = 0, step = 0, intensity = 0, hum = null, noiseBuf = null;
+  try { muted = localStorage.getItem('kv_muted') === '1'; } catch(e) {}
+
+  const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
+  const BPM = 78, E = 60 / BPM / 2;   // E — длина восьмой доли
+
+  // Спокойный ход аккордов: Am9 → Fmaj9 → Cmaj9 → G6/9
+  const CHORDS = [
+    { root:45, notes:[57,60,64,67,71] },
+    { root:41, notes:[53,57,60,64,67] },
+    { root:48, notes:[55,59,62,64,67] },
+    { root:43, notes:[55,59,62,64,69] }
+  ];
+  const ARP = [0, 2, 1, 3, 2, 4, 3, 1];
+
+  function makeImpulse(sec){
+    const len = Math.floor(ac.sampleRate * sec);
+    const buf = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++){
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random()*2 - 1) * Math.pow(1 - i/len, 2.6);
+    }
+    return buf;
+  }
+
+  function build(){
+    master = ac.createGain();
+    master.gain.value = muted ? 0 : 0.8;
+    const comp = ac.createDynamicsCompressor();
+    master.connect(comp); comp.connect(ac.destination);
+
+    musicBus = ac.createGain(); musicBus.gain.value = 0.7; musicBus.connect(master);
+    sfxBus = ac.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(master);
+
+    // Реверберация (rv) и эхо + реверберация (fx)
+    const conv = ac.createConvolver(); conv.buffer = makeImpulse(3);
+    const wet = ac.createGain(); wet.gain.value = 0.55;
+    conv.connect(wet); wet.connect(master);
+    rv = ac.createGain(); rv.connect(conv);
+
+    fx = ac.createGain();
+    const dly = ac.createDelay(1.5); dly.delayTime.value = E * 1.5;
+    const fb = ac.createGain(); fb.gain.value = 0.38;
+    const dlp = ac.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 2400;
+    const dwet = ac.createGain(); dwet.gain.value = 0.45;
+    fx.connect(conv);
+    fx.connect(dly); dly.connect(dlp); dlp.connect(fb); fb.connect(dly);
+    dlp.connect(dwet); dwet.connect(master); dwet.connect(conv);
+  }
+
+  // ---------- Музыка ----------
+  function pad(chord, t, dur){
+    chord.notes.forEach(function(n){
+      [-6, 6].forEach(function(det){
+        const o = ac.createOscillator();
+        o.type = 'triangle';
+        o.frequency.value = NOTE(n);
+        o.detune.value = det;
+        const f = ac.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = 900; f.Q.value = 0.4;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.028, t + 2.4);
+        g.gain.setValueAtTime(0.028, t + dur - 0.2);
+        g.gain.linearRampToValueAtTime(0.0001, t + dur + 3);
+        o.connect(f); f.connect(g); g.connect(musicBus); g.connect(rv);
+        o.start(t); o.stop(t + dur + 3.1);
+      });
+    });
+  }
+
+  function bass(n, t, dur){
+    const o = ac.createOscillator();
+    o.type = 'sine'; o.frequency.value = NOTE(n);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.16, t + 0.08);
+    g.gain.linearRampToValueAtTime(0.09, t + dur);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.6);
+    o.connect(g); g.connect(musicBus);
+    o.start(t); o.stop(t + dur + 0.7);
+  }
+
+  function pluck(n, t, vol){
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    g.connect(musicBus); g.connect(fx);
+    const o = ac.createOscillator();
+    o.type = 'triangle'; o.frequency.value = NOTE(n);
+    o.connect(g); o.start(t); o.stop(t + 1.5);
+    const o2 = ac.createOscillator();
+    const g2 = ac.createGain(); g2.gain.value = 0.3;
+    o2.type = 'sine'; o2.frequency.value = NOTE(n) * 2;
+    o2.connect(g2); g2.connect(g); o2.start(t); o2.stop(t + 1.5);
+  }
+
+  function bell(n, t, vol){
+    const f = NOTE(n);
+    [1, 2.76].forEach(function(ratio, i){
+      const o = ac.createOscillator();
+      o.type = 'sine'; o.frequency.value = f * ratio;
+      const g = ac.createGain();
+      const v = vol / (1 + i * 2);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(v, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+      o.connect(g); g.connect(musicBus); g.connect(rv);
+      o.start(t); o.stop(t + 2.7);
+    });
+  }
+
+  function playStep(st, t){
+    const chord = CHORDS[Math.floor(st / 16) % CHORDS.length];
+    const s = st % 16;
+    if (s === 0){ pad(chord, t, 16 * E); bass(chord.root, t, 16 * E); }
+
+    const busy = intensity > 0.5;
+    const play = busy ? true : (s % 2 === 0);
+    if (play && Math.random() < (busy ? 0.9 : 0.7)){
+      const idx = ARP[s % 8];
+      const oct = (s % 8 === 5) ? 12 : 0;
+      pluck(chord.notes[idx] + oct, t, busy ? 0.075 : 0.06);
+    }
+    if (s === 12 && Math.random() < 0.6) bell(chord.notes[4] + 24, t + E, 0.05);
+  }
+
+  function tick(){
+    if (!ac || muted || ac.state !== 'running') return;
+    if (nextT < ac.currentTime - 0.5) nextT = ac.currentTime + 0.1;
+    while (nextT < ac.currentTime + 0.45){
+      playStep(step, nextT);
+      nextT += E; step++;
+    }
+  }
+
+  function startMusic(){
+    if (timer) return;
+    nextT = ac.currentTime + 0.15;
+    timer = setInterval(tick, 120);
+  }
+
+  // ---------- Эффекты ----------
+  function tone(f, t, dur, type, vol, f2, extra){
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(sfxBus);
+    if (extra) g.connect(extra);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  function noise(t, dur, vol, freq){
+    if (!noiseBuf){
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+    }
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuf; src.loop = true;
+    const f = ac.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t);
+    f.frequency.exponentialRampToValueAtTime(80, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(sfxBus);
+    src.start(t); src.stop(t + dur + 0.05);
+  }
+
+  const SFX = {
+    place: function(t, key){
+      if (key === 'laser'){
+        tone(1100, t, .16, 'square', .05, 1700);
+        tone(1650, t + .05, .12, 'triangle', .07, 2200);
+      } else if (key === 'neutrino'){
+        tone(330, t, .6, 'sine', .18, null, rv);
+        tone(990, t + .02, .5, 'sine', .07, null, rv);
+      } else {
+        tone(520, t, .18, 'sine', .2, 780);
+        tone(780, t + .08, .2, 'triangle', .1, 1040);
+      }
+    },
+    remove: function(t){ tone(640, t, .18, 'sine', .18, 220); },
+    select: function(t){ tone(880, t, .06, 'triangle', .1); },
+    click:  function(t){ tone(1200, t, .04, 'triangle', .08); },
+    error:  function(t){ tone(200, t, .18, 'square', .05, 150); },
+    start:  function(t){
+      tone(120, t, 1.1, 'sawtooth', .05, 640);
+      tone(240, t, 1.1, 'sine', .1, 1280);
+      [0, 4, 7].forEach(function(st){ tone(NOTE(69 + st), t + .9, 1.4, 'sine', .07, null, rv); });
+    },
+    win: function(t){
+      [69, 73, 76, 81, 85].forEach(function(n, i){ tone(NOTE(n), t + i * .13, 1.2, 'sine', .16, null, fx); });
+    },
+    lose: function(t){
+      tone(260, t, .7, 'sawtooth', .07, 90);
+      noise(t, .5, .12, 500);
+    },
+    crash: function(t){
+      noise(t, .6, .35, 700);
+      tone(130, t, .5, 'sine', .3, 38);
+    },
+    level: function(t){
+      tone(NOTE(76), t, .5, 'sine', .08, null, rv);
+      tone(NOTE(83), t + .1, .6, 'sine', .06, null, rv);
+    }
+  };
+
+  return {
+    init: function(){
+      if (!ac){
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return;
+        ac = new C();
+        build();
+      }
+      if (ac.state === 'suspended') ac.resume();
+      startMusic();
+    },
+    toggle: function(){
+      muted = !muted;
+      try { localStorage.setItem('kv_muted', muted ? '1' : '0'); } catch(e) {}
+      if (ac && master){
+        master.gain.cancelScheduledValues(ac.currentTime);
+        master.gain.linearRampToValueAtTime(muted ? 0 : 0.8, ac.currentTime + 0.15);
+        if (!muted) nextT = ac.currentTime + 0.15;
+      }
+      return muted;
+    },
+    isMuted: function(){ return muted; },
+    pause: function(){ if (ac && ac.state === 'running') ac.suspend(); },
+    resume: function(){ if (ac && ac.state === 'suspended' && !document.hidden) ac.resume(); },
+    setIntensity: function(v){ intensity = v; },
+    sfx: function(name, arg){
+      if (!ac || muted || ac.state !== 'running') return;
+      const fn = SFX[name];
+      if (fn) fn(ac.currentTime + 0.005, arg);
+    },
+    runStart: function(){
+      if (!ac || hum) return;
+      const o = ac.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = 55;
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 150;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.linearRampToValueAtTime(0.05, ac.currentTime + 1);
+      const lfo = ac.createOscillator();
+      lfo.frequency.value = 3;
+      const lg = ac.createGain(); lg.gain.value = 0.02;
+      lfo.connect(lg); lg.connect(g.gain);
+      o.connect(lp); lp.connect(g); g.connect(sfxBus);
+      o.start(); lfo.start();
+      hum = { o: o, g: g, lfo: lfo };
+    },
+    runStop: function(){
+      if (!ac || !hum) return;
+      const t = ac.currentTime;
+      hum.g.gain.cancelScheduledValues(t);
+      hum.g.gain.setValueAtTime(0.05, t);
+      hum.g.gain.linearRampToValueAtTime(0.0001, t + 0.4);
+      hum.o.stop(t + 0.5); hum.lfo.stop(t + 0.5);
+      hum = null;
+    }
+  };
+})();
+
+// ==========================================
+// DOM И СОСТОЯНИЕ
+// ==========================================
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const ctx = canvas.getContext('2d');
+
+let W = 0, H = 0, DPR = 1;
+let PAD_TOP = 110, PAD_BOT = 170;
+const PLAY = { top:110, bottom:0, h:100, cx:0 };
+const SRC = { x:0, y:0 };
+const TGT = { x:0, y:0 };
+let stars = [];
+
+const G = {
+  lvl: 0, brush: 'radio', quota: quotaFor(0), relays: [], bodies: [],
+  state: 'edit', data: 0, time: 0, req: 8, t: 0
+};
+
+function hexA(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n>>16)&255) + ',' + ((n>>8)&255) + ',' + (n&255) + ',' + a + ')';
+}
+
+function distToSeg(px, py, a, b){
+  const dx = b.x-a.x, dy = b.y-a.y;
+  const L2 = dx*dx + dy*dy;
+  let t = L2 > 0 ? ((px-a.x)*dx + (py-a.y)*dy) / L2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return Math.hypot(px - (a.x + dx*t), py - (a.y + dy*t));
+}
+
+function specOf(n){ return n.tech ? TECH[n.tech] : GROUND; }
+
+function usedOf(key){
+  let c = 0;
+  for (const r of G.relays) if (r.tech === key) c++;
+  return c;
+}
+
+// ==========================================
+// РАЗМЕТКА
+// ==========================================
+function measurePads(){
+  const hud = document.querySelector('.hud');
+  const panel = document.querySelector('.panel');
+  const hb = hud ? hud.getBoundingClientRect().bottom : 110;
+  const pt = panel ? panel.getBoundingClientRect().top : H - 170;
+  PAD_TOP = hb + 8;
+  PAD_BOT = H - pt + 8;
+}
+
+function layoutWorld(){
+  PLAY.top = PAD_TOP;
+  PLAY.bottom = H - PAD_BOT;
+  PLAY.h = Math.max(120, PLAY.bottom - PLAY.top);
+  PLAY.cx = W / 2;
+  SRC.x = PLAY.cx; SRC.y = PLAY.bottom - 10;
+  TGT.x = PLAY.cx; TGT.y = PLAY.top + 20;
+
+  for (const b of G.bodies){
+    b.baseX = b.x * W;
+    b.baseY = PLAY.top + b.y * PLAY.h;
+    b.amp = (b.mx || 0) * W;
+    b.pr = b.r * W;
+    b.mass = b.t === 'quasar' ? 0 :
+      b.pr * b.pr * (b.t === 'blackhole' ? 1.5 : 1) * (1 + (b.g || 0) * 0.5);
+    b.inf = b.pr * 4 + 50;            // радиус влияния
+    if (b.jr != null) b.pjr = b.jr * W;
+    b.zone = b.t === 'quasar' ? b.pjr : b.inf;   // область воздействия
+  }
+  fixOverlaps();
+  for (const b of G.bodies){ b.px = b.baseX; b.py = b.baseY; }
+}
+
+function makeStars(){
+  stars = [];
+  const n = Math.min(240, Math.round((W*H)/7500));
+  for (let i = 0; i < n; i++){
+    stars.push({
+      x: Math.random(), y: Math.random(),
+      r: Math.random() < 0.85 ? 1 : 1.8,
+      a: 0.25 + Math.random()*0.6,
+      p: Math.random()*6.283,
+      v: 0.002 + Math.random()*0.01
+    });
+  }
+}
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth || document.documentElement.clientWidth || 400;
+  H = window.innerHeight || document.documentElement.clientHeight || 800;
+  if (W < 10) W = 400;
+  if (H < 10) H = 800;
+
+  canvas.width  = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  measurePads();
+  layoutWorld();
+  makeStars();
+}
+
+// ==========================================
+// УРОВНИ И ТАБЛИЦА
+// ==========================================
+function buildLevel(i){
+  G.lvl = i;
+  const L = LEVELS[i];
+  G.req = L.req;
+  G.quota = quotaFor(i);
+  G.data = 0; G.time = 0;
+  G.relays = [];
+  G.state = 'edit';
+  G.bodies = L.bodies.map(b => Object.assign({}, b));
+  layoutWorld();
+
+  $('lvlTag').textContent = 'Уровень ' + (i+1) + ' из ' + LEVELS.length;
+  $('lvlName').textContent = L.name;
+  $('hintTxt').textContent = L.hint || '';
+  $('overlay').classList.remove('show');
+  Snd.runStop();
+  Snd.setIntensity(0);
+  Snd.sfx('level');
+  updateHUD();
+}
+
+function quotaText(q){
+  return TECH_KEYS.map(k => TECH[k].icon + q[k]).join(' ');
+}
+
+function renderLevelTable(){
+  const tbody = $('lvlRows');
+  tbody.innerHTML = '';
+  LEVELS.forEach(function(L, i){
+    const done = !!PROG.done[i];
+    const open = i <= PROG.unlocked;
+    const isCur = i === G.lvl;
+
+    const tr = document.createElement('tr');
+    tr.className = 'row' + (!open ? ' lock' : '') + (isCur ? ' cur' : '');
+
+    const tdN = document.createElement('td');
+    tdN.className = 'num';
+    tdN.textContent = i + 1;
+
+    const tdName = document.createElement('td');
+    tdName.className = 'name';
+    tdName.textContent = L.name;
+    const small = document.createElement('small');
+    small.textContent = L.hint;
+    tdName.appendChild(small);
+
+    const tag = document.createElement('span');
+    if (done){ tag.className = 'tag done'; tag.textContent = '✓ пройден'; }
+    else if (open){ tag.className = 'tag cur'; tag.textContent = 'доступен'; }
+    else { tag.className = 'tag lock'; tag.textContent = '🔒 закрыт'; }
+    tdName.appendChild(tag);
+
+    const tdQ = document.createElement('td');
+    tdQ.className = 'quo';
+    tdQ.textContent = quotaText(quotaFor(i));
+
+    const tdReq = document.createElement('td');
+    tdReq.className = 'req';
+    tdReq.textContent = L.req + ' Гбит';
+
+    tr.append(tdN, tdName, tdQ, tdReq);
+
+    if (open){
+      tr.addEventListener('click', function(){
+        $('tableOv').classList.remove('show');
+        buildLevel(i);
+      });
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function openTable(){
+  renderLevelTable();
+  $('tableOv').classList.add('show');
+}
+
+// ==========================================
+// МАРШРУТ
+// ==========================================
+// Проверка одного звена между двумя узлами
+function linkInfo(a, b){
+  const sa = specOf(a), sb = specOf(b);
+  const d = Math.hypot(b.x-a.x, b.y-a.y);
+  const range = Math.min(sa.range, sb.range);
+  const info = {
+    a:a, b:b, d:d,
+    inRange: d <= range + 0.5,
+    blocked: false,
+    jammed: false,
+    rate: Math.min(sa.rate, sb.rate),
+    jamF: Math.min(sa.jam, sb.jam),
+    slow: Math.min(a.slow || 1, b.slow || 1),
+    color: (a.tech ? sa.color : sb.color) || '#38e8ff'
+  };
+  if (!info.inRange){ info.blocked = true; return info; }
+
+  const canPass = sa.pass && sb.pass;
+  for (const bd of G.bodies){
+    if (bd.t === 'quasar'){
+      if (distToSeg(bd.px, bd.py, a, b) < bd.pjr) info.jammed = true;
+      continue;
+    }
+    if (bd.t === 'planet' && canPass) continue;
+    if (distToSeg(bd.px, bd.py, a, b) < bd.pr){ info.blocked = true; break; }
+  }
+  return info;
+}
+
+// Кратчайший маршрут от Земли до приёмника по любым спутникам, порядок установки не важен
+function getSegs(){
+  const nodes = [SRC].concat(G.relays, [TGT]);
+  const n = nodes.length, goal = n - 1;
+
+  const all = [];
+  const adj = nodes.map(function(){ return []; });
+  for (let i = 0; i < n; i++){
+    for (let j = i + 1; j < n; j++){
+      const info = linkInfo(nodes[i], nodes[j]);
+      if (!info.inRange) continue;
+      all.push(info);
+      if (!info.blocked){
+        adj[i].push({ to:j, w:info.d, info:info });
+        adj[j].push({ to:i, w:info.d, info:info });
+      }
+    }
+  }
+
+  // Дейкстра по длине звеньев
+  const dist = nodes.map(function(){ return Infinity; });
+  const prev = nodes.map(function(){ return -1; });
+  const prevInfo = nodes.map(function(){ return null; });
+  const done = nodes.map(function(){ return false; });
+  dist[0] = 0;
+
+  for (let step = 0; step < n; step++){
+    let u = -1;
+    for (let k = 0; k < n; k++){
+      if (!done[k] && dist[k] < Infinity && (u < 0 || dist[k] < dist[u])) u = k;
+    }
+    if (u < 0) break;
+    done[u] = true;
+    for (const e of adj[u]){
+      const nd = dist[u] + e.w;
+      if (nd < dist[e.to]){
+        dist[e.to] = nd;
+        prev[e.to] = u;
+        prevInfo[e.to] = e.info;
+      }
+    }
+  }
+
+  if (dist[goal] === Infinity){
+    // Маршрута нет: показываем цепь в порядке установки, чтобы видно было обрыв
+    const fb = [];
+    for (let i = 0; i < n - 1; i++) fb.push(linkInfo(nodes[i], nodes[i+1]));
+    return { segs: fb, ok: false, rate: 0, jammed: false, all: all, relayIdx: [] };
+  }
+
+  const segs = [];
+  const relayIdx = [];
+  let rate = Infinity, jammed = false;
+  for (let v = goal; v !== 0; v = prev[v]){
+    const info = prevInfo[v];
+    segs.unshift(info);
+    rate = Math.min(rate, info.rate * (info.jammed ? info.jamF : 1) * info.slow);
+    if (info.jammed) jammed = true;
+    const from = prev[v];
+    if (from >= 1) relayIdx.push(from - 1);
+    if (v >= 1 && v <= G.relays.length) relayIdx.push(v - 1);
+  }
+  const uniq = Array.from(new Set(relayIdx));
+
+  // Каждый хоп уменьшает скорость передачи
+  const hops = segs.length;
+  const eff = Math.pow(HOP_EFF, hops);
+  return { segs: segs, ok: true, rate: rate * eff, rawRate: rate, hops: hops, eff: eff,
+           jammed: jammed, all: all, relayIdx: uniq };
+}
+
+// ==========================================
+// ОРБИТЫ: спутник кружит вокруг объектов; если их два — влияют оба
+// ==========================================
+function bodyAt(b, t){
+  return { x: b.amp ? b.baseX + Math.sin(t * b.ms) * b.amp : b.baseX, y: b.baseY };
+}
+
+// Наименьшее расстояние между «дорожками» двух тел (тела ходят по горизонтали)
+function trackDist(ax, ay, aA, bx, by, bA){
+  return Math.hypot(Math.max(0, Math.abs(ax - bx) - aA - bA), Math.abs(ay - by));
+}
+
+// Объекты не перекрывают друг друга: сначала уменьшаем размах, затем раздвигаем
+function fixOverlaps(){
+  const Bs = G.bodies;
+  const fixed = [ { x:SRC.x, y:SRC.y, r:34 }, { x:TGT.x, y:TGT.y, r:30 } ];
+
+  for (let pass = 0; pass < 8; pass++){
+    for (let i = 0; i < Bs.length; i++){
+      const a = Bs[i];
+
+      for (const f of fixed){
+        const need = a.pr + f.r + OBJ_GAP;
+        let k = 0;
+        while (a.amp > 0 && k++ < 3 && trackDist(a.baseX, a.baseY, a.amp, f.x, f.y, 0) < need){
+          a.amp *= 0.7;
+          if (a.amp < 2) a.amp = 0;
+        }
+        if (trackDist(a.baseX, a.baseY, a.amp, f.x, f.y, 0) < need){
+          a.amp = 0;
+          const dx = a.baseX - f.x, dy = a.baseY - f.y;
+          const L = Math.hypot(dx, dy) || 1;
+          a.baseX = f.x + dx / L * need;
+          a.baseY = f.y + dy / L * need;
+        }
+      }
+
+      for (let j = i + 1; j < Bs.length; j++){
+        const c = Bs[j];
+        const need = a.pr + c.pr + OBJ_GAP;
+        let k = 0;
+        while ((a.amp > 0 || c.amp > 0) && k++ < 3 &&
+               trackDist(a.baseX, a.baseY, a.amp, c.baseX, c.baseY, c.amp) < need){
+          a.amp *= 0.7; c.amp *= 0.7;
+          if (a.amp < 2) a.amp = 0;
+          if (c.amp < 2) c.amp = 0;
+        }
+        if (trackDist(a.baseX, a.baseY, a.amp, c.baseX, c.baseY, c.amp) < need){
+          a.amp = 0; c.amp = 0;
+          let dx = c.baseX - a.baseX, dy = c.baseY - a.baseY;
+          let L = Math.hypot(dx, dy);
+          if (L < 1){ dx = 1; dy = 0; L = 1; }
+          const push = (need - L) / 2 + 1;
+          a.baseX -= dx / L * push; a.baseY -= dy / L * push;
+          c.baseX += dx / L * push; c.baseY += dy / L * push;
+        }
+      }
+    }
+    // держим тела в пределах поля
+    for (const b of Bs){
+      const m = b.pr + b.amp + 6;
+      b.baseX = Math.max(m, Math.min(W - m, b.baseX));
+      b.baseY = Math.max(PLAY.top + b.pr, Math.min(PLAY.bottom - b.pr, b.baseY));
+    }
+  }
+}
+
+// Центр орбиты — точка между телами, ближе к тому, что тянет сильнее
+function orbitCenter(r){
+  let cx = 0, cy = 0;
+  for (const e of r.infl){
+    const p = bodyAt(e.b, G.t);
+    cx += e.w * p.x; cy += e.w * p.y;
+  }
+  return { x: cx, y: cy };
+}
+
+function orbitSetup(relay, x, y){
+  const list = [];
+  let sum = 0;
+  for (const b of G.bodies){
+    if (b.mass <= 0) continue;
+    const p = bodyAt(b, G.t);
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d > b.inf) continue;
+    const w = b.mass / Math.max(d * d, 100);
+    list.push({ b: b, w: w });
+    sum += w;
+  }
+  if (!list.length){ relay.infl = null; return; }
+
+  let cx = 0, cy = 0;
+  for (const e of list){
+    e.w /= sum;
+    const p = bodyAt(e.b, G.t);
+    cx += e.w * p.x; cy += e.w * p.y;
+  }
+  relay.infl = list;
+  relay.rad = Math.hypot(x - cx, y - cy) || 1;
+  relay.ang = Math.atan2(y - cy, x - cx);
+  relay.speed = Math.min(1.3, Math.max(0.35, 4.6 / Math.sqrt(relay.rad / 10)));
+}
+
+// Спутник не может войти внутрь объекта
+function pushOut(r){
+  for (const b of G.bodies){
+    if (b.t === 'quasar') continue;
+    const dx = r.x - b.px, dy = r.y - b.py;
+    const d = Math.hypot(dx, dy);
+    const min = b.pr + ORBIT_GAP;
+    if (d < min){
+      if (d < 0.001){ r.x = b.px + min; r.y = b.py; }
+      else { r.x = b.px + dx / d * min; r.y = b.py + dy / d * min; }
+    }
+  }
+}
+
+// Воздействие объектов на спутник, попавший в их область
+function zoneFx(r){
+  let drain = 1, slow = 1;
+  const names = [];
+  for (const b of G.bodies){
+    if (!b.fx) continue;
+    if (Math.hypot(r.x - b.px, r.y - b.py) > b.zone) continue;
+    drain *= b.fx.drain || 1;
+    slow *= b.fx.slow || 1;
+    names.push(b.fx.label);
+  }
+  r.drain = drain; r.slow = slow; r.fx = names;
+}
+
+// ==========================================
+// УСТАНОВКА СПУТНИКОВ
+// ==========================================
+function tryPlace(x, y){
+  if (G.state !== 'edit') return;
+
+  // Нажатие на существующий спутник — убрать его
+  for (let i = 0; i < G.relays.length; i++){
+    if (Math.hypot(G.relays[i].x - x, G.relays[i].y - y) < 30){
+      G.relays.splice(i, 1);
+      Snd.sfx('remove');
+      updateHUD();
+      return;
+    }
+  }
+
+  const key = G.brush;
+  if (usedOf(key) >= G.quota[key]){
+    toast('Спутники «' + TECH[key].name + '» закончились');
+    return;
+  }
+  const spec = TECH[key];
+
+  if (x < 18 || x > W-18 || y < PLAY.top - 6 || y > PLAY.bottom + 6) return;
+  if (Math.hypot(x-SRC.x, y-SRC.y) < 42) return;
+  if (Math.hypot(x-TGT.x, y-TGT.y) < 42) return;
+
+  for (const b of G.bodies){
+    if (b.t !== 'quasar' && Math.hypot(x-b.px, y-b.py) < b.pr + 15){
+      toast('Слишком близко к объекту');
+      return;
+    }
+  }
+
+  const relay = {
+    tech: key, x: x, y: y, bx: x, by: y,
+    charge: spec.battery, trail: [], ph: Math.random() * 6.283,
+    infl: null
+  };
+  orbitSetup(relay, x, y);
+  G.relays.push(relay);
+  Snd.sfx('place', key);
+  updateHUD();
+}
+
+// ==========================================
+// ОБНОВЛЕНИЕ
+// ==========================================
+let hudAcc = 0;
+
+function update(dt){
+  G.t += dt;
+
+  for (const b of G.bodies){
+    const p = bodyAt(b, G.t);
+    b.px = p.x; b.py = p.y;
+  }
+
+  for (const r of G.relays){
+    if (r.infl){
+      r.ang += r.speed * dt;
+      const c = orbitCenter(r);
+      r.x = c.x + Math.cos(r.ang) * r.rad;
+      r.y = c.y + Math.sin(r.ang) * r.rad;
+      pushOut(r);
+    } else {
+      r.x = r.bx + Math.sin(G.t * 0.7 + r.ph) * 5;
+      r.y = r.by + Math.cos(G.t * 0.5 + r.ph * 1.3) * 3.5;
+    }
+    zoneFx(r);
+    r.trail.push({ x: r.x, y: r.y });
+    if (r.trail.length > 26) r.trail.shift();
+  }
+
+  // скорость на панели обновляется и во время установки
+  hudAcc += dt;
+  if (hudAcc > 0.1){ hudAcc = 0; updateHUD(); }
+
+  if (G.state !== 'run') return;
+  G.time += dt;
+
+  const chk = getSegs();
+  if (!chk.ok){
+    finish(false, 'Сигнал перекрыт — маршрут разорван');
+    return;
+  }
+
+  // Расходуется заряд только у спутников на маршруте
+  for (const idx of chk.relayIdx){
+    const r = G.relays[idx];
+    r.charge -= dt * (r.drain || 1);
+    if (r.charge <= 0){
+      finish(false, 'Спутник «' + TECH[r.tech].name + '» разрядился');
+      return;
+    }
+  }
+
+  G.data += chk.rate * dt;
+  if (G.data >= G.req){ G.data = G.req; finish(true); return; }
+
+  hudAcc += dt;
+  if (hudAcc > 0.07){ hudAcc = 0; updateHUD(); }
+}
+
+function finish(win, msg){
+  if (G.state !== 'run') return;
+  G.state = win ? 'win' : 'lose';
+  Snd.runStop();
+  Snd.setIntensity(0);
+  Snd.sfx(win ? 'win' : 'lose');
+  if (win){
+    PROG.done[G.lvl] = true;
+    PROG.unlocked = Math.min(Math.max(PROG.unlocked, G.lvl + 1), LEVELS.length - 1);
+  }
+  updateHUD();
+  showOverlay(win, msg);
+}
+
+// ==========================================
+// HUD И ОВЕРЛЕИ
+// ==========================================
+function updateHUD(){
+  $('statTxt').textContent = G.data.toFixed(1).replace('.', ',') + ' / ' + G.req + ' Гбит';
+  $('relayTxt').textContent = G.relays.length + ' спутн.';
+  $('progFill').style.width = (100 * Math.min(G.data / G.req, 1)) + '%';
+
+  // Скорость передачи по текущему маршруту (с учётом потерь на хопах)
+  const chk = getSegs();
+  $('speedTxt').textContent = chk.ok
+    ? '⚡ ' + chk.rate.toFixed(1).replace('.', ',') + ' Гбит/с ×' + chk.eff.toFixed(2).replace('.', ',')
+    : '⚡ нет маршрута';
+
+  // Полоска заряда — самое слабое звено маршрута
+  let left = 1;
+  if (G.state === 'run'){
+    for (const idx of chk.relayIdx){
+      const r = G.relays[idx];
+      left = Math.min(left, Math.max(0, r.charge / TECH[r.tech].battery));
+    }
+  }
+  $('batFill').style.width = (left * 100) + '%';
+
+  document.querySelectorAll('.ch').forEach(function(el){
+    const k = el.dataset.ch;
+    const used = usedOf(k), q = G.quota[k];
+    el.classList.toggle('on', k === G.brush);
+    el.classList.toggle('empty', used >= q);
+    el.querySelector('.limit').textContent = used + ' / ' + q;
+  });
+}
+
+function showOverlay(win, msg){
+  $('ovTitle').textContent = win ? '✓ Связь установлена' : '✕ Связь потеряна';
+  $('ovTitle').style.color = win ? 'var(--ok)' : '#ff8f9a';
+  $('ovText').textContent = msg ||
+    (win ? 'Передано ' + G.req + ' Гбит за ' + G.time.toFixed(1) + ' с' : 'Попробуй другую схему');
+
+  const btn = $('ovBtn');
+  if (win){
+    if (G.lvl < LEVELS.length - 1){ btn.textContent = 'Следующий уровень'; btn.dataset.act = 'next'; }
+    else { btn.textContent = 'Играть заново'; btn.dataset.act = 'restart'; }
+  } else {
+    btn.textContent = 'Повторить';
+    btn.dataset.act = 'retry';
+  }
+  $('overlay').classList.add('show');
+}
+
+let toastTimer = null;
+function toast(msg){
+  Snd.sfx('error');
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 1600);
+}
+
+// ==========================================
+// ИНТЕРФЕЙС ТЕХНОЛОГИЙ
+// ==========================================
+function mk(tag, cls, txt){
+  const e = document.createElement(tag);
+  e.className = cls;
+  e.textContent = txt;
+  return e;
+}
+
+function buildTechButtons(){
+  const box = $('chans');
+  box.innerHTML = '';
+  TECH_KEYS.forEach(function(k){
+    const t = TECH[k];
+    const btn = document.createElement('button');
+    btn.className = 'ch';
+    btn.style.setProperty('--c', t.color);
+    btn.dataset.ch = k;
+    btn.append(mk('span','ic',t.icon), mk('span','n',t.name), mk('span','s',t.sub), mk('span','limit',''));
+    btn.addEventListener('click', function(){
+      if (G.state !== 'edit') return;
+      G.brush = k;
+      Snd.sfx('select');
+      updateHUD();
+    });
+    box.appendChild(btn);
+  });
+}
+
+// ==========================================
+// ОТРИСОВКА
+// ==========================================
+function render(){
+  ctx.fillStyle = '#04060f';
+  ctx.fillRect(0, 0, W, H);
+
+  const neb = ctx.createRadialGradient(W*0.3, H*0.25, 0, W*0.3, H*0.25, Math.max(W,H)*0.7);
+  neb.addColorStop(0, 'rgba(70,50,140,.16)');
+  neb.addColorStop(1, 'rgba(70,50,140,0)');
+  ctx.fillStyle = neb;
+  ctx.fillRect(0, 0, W, H);
+
+  const bg = ctx.createRadialGradient(W*0.5, H*0.4, 0, W*0.5, H*0.4, Math.max(W,H)*0.95);
+  bg.addColorStop(0, 'rgba(20,34,70,.55)');
+  bg.addColorStop(1, 'rgba(4,6,15,0)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  drawStars();
+  drawBodies();
+  drawLabels();
+  drawOrbitRings();
+  drawChain();
+  drawTrails();
+  drawRelays();
+  drawEndpoints();
+}
+
+function drawStars(){
+  for (const s of stars){
+    const tw = 0.55 + 0.45 * Math.sin(G.t * 2 + s.p);
+    const y = ((s.y + G.t * s.v) % 1) * H;
+    ctx.globalAlpha = s.a * tw;
+    ctx.fillStyle = '#cfe4ff';
+    ctx.fillRect(s.x * W, y, s.r, s.r);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawRing(b, back){
+  ctx.save();
+  ctx.translate(b.px, b.py);
+  ctx.rotate(-0.35);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, b.pr * 1.9, b.pr * 0.55, 0, back ? Math.PI : 0, back ? 6.2832 : Math.PI);
+  ctx.strokeStyle = 'rgba(230,212,154,.75)';
+  ctx.lineWidth = Math.max(2, b.pr * 0.12);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Подписи объектов на карте
+function drawLabels(){
+  ctx.font = '10px -apple-system,system-ui,sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(143,165,200,.75)';
+  for (const b of G.bodies){
+    const off = b.t === 'quasar' ? b.pr * 2 + 12 : b.pr * (b.ring ? 1.6 : 1) + 13;
+    ctx.fillText(b.name, b.px, b.py + off);
+  }
+}
+
+function drawBodies(){
+  for (const b of G.bodies){
+    if (b.t === 'planet'){
+      const halo = ctx.createRadialGradient(b.px, b.py, b.pr * 0.9, b.px, b.py, b.pr * 1.5);
+      halo.addColorStop(0, hexA(b.c1 || '#7fb0ff', .22));
+      halo.addColorStop(1, hexA(b.c1 || '#7fb0ff', 0));
+      ctx.beginPath();
+      ctx.arc(b.px, b.py, b.pr * 1.5, 0, 6.2832);
+      ctx.fillStyle = halo;
+      ctx.fill();
+
+      if (b.ring) drawRing(b, true);
+      const g = ctx.createRadialGradient(
+        b.px - b.pr*0.34, b.py - b.pr*0.34, b.pr*0.12, b.px, b.py, b.pr);
+      g.addColorStop(0, b.c1 || '#7fb0ff');
+      g.addColorStop(1, b.c2 || '#10224a');
+      ctx.beginPath();
+      ctx.arc(b.px, b.py, b.pr, 0, 6.2832);
+      ctx.fillStyle = g;
+      ctx.fill();
+      if (b.ring) drawRing(b, false);
+    }
+    else if (b.t === 'blackhole'){
+      const pulse = 1 + 0.045 * Math.sin(G.t * 2.2);
+      const gg = ctx.createRadialGradient(b.px, b.py, b.pr*0.85, b.px, b.py, b.pr*3*pulse);
+      gg.addColorStop(0, 'rgba(180,90,255,.32)');
+      gg.addColorStop(1, 'rgba(180,90,255,0)');
+      ctx.beginPath();
+      ctx.arc(b.px, b.py, b.pr*3*pulse, 0, 6.2832);
+      ctx.fillStyle = gg;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(b.px, b.py, b.pr*1.5, 0, 6.2832);
+      ctx.strokeStyle = 'rgba(255,168,86,.62)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(b.px, b.py, b.pr, 0, 6.2832);
+      ctx.fillStyle = '#000';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,225,160,.85)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    else if (b.t === 'quasar'){
+      ctx.beginPath();
+      ctx.arc(b.px, b.py, b.pjr, 0, 6.2832);
+      ctx.setLineDash([4, 8]);
+      ctx.strokeStyle = 'rgba(255,200,90,.28)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.save();
+      ctx.translate(b.px, b.py);
+      ctx.rotate(G.t * 0.5);
+      for (let i = 0; i < 4; i++){
+        ctx.rotate(Math.PI/2);
+        const lg = ctx.createLinearGradient(0, 0, 0, -b.pr*6);
+        lg.addColorStop(0, 'rgba(255,220,120,.55)');
+        lg.addColorStop(1, 'rgba(255,180,60,0)');
+        ctx.beginPath();
+        ctx.moveTo(-b.pr*0.6, 0);
+        ctx.lineTo(0, -b.pr*6);
+        ctx.lineTo(b.pr*0.6, 0);
+        ctx.closePath();
+        ctx.fillStyle = lg;
+        ctx.fill();
+      }
+      ctx.restore();
+
+      const cg = ctx.createRadialGradient(b.px, b.py, 0, b.px, b.py, b.pr*2);
+      cg.addColorStop(0, '#ffffff');
+      cg.addColorStop(0.35, '#ffd257');
+      cg.addColorStop(1, 'rgba(255,150,40,0)');
+      ctx.beginPath();
+      ctx.arc(b.px, b.py, b.pr*2, 0, 6.2832);
+      ctx.fillStyle = cg;
+      ctx.fill();
+    }
+  }
+}
+
+// Зоны влияния тел и орбиты спутников
+function drawOrbitRings(){
+  for (const b of G.bodies){
+    if (b.mass <= 0) continue;
+    ctx.beginPath();
+    ctx.arc(b.px, b.py, b.inf, 0, 6.2832);
+    ctx.setLineDash([3, 9]);
+    ctx.strokeStyle = 'rgba(160,190,255,.12)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (G.state !== 'edit') return;
+  for (const r of G.relays){
+    if (!r.infl) continue;
+    const c = orbitCenter(r);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r.rad, 0, 6.2832);
+    ctx.strokeStyle = 'rgba(255,255,255,.07)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+}
+
+function drawChain(){
+  const res = getSegs();
+
+  if (G.state === 'edit'){
+    // Радиус выбранной технологии от последнего узла
+    const last = G.relays.length ? G.relays[G.relays.length-1] : SRC;
+    const range = TECH[G.brush].range;
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, range, 0, 6.2832);
+    ctx.setLineDash([4, 11]);
+    ctx.strokeStyle = hexA(TECH[G.brush].color, .18);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Все возможные связи — тонким пунктиром
+    for (const s of res.all){
+      if (s.blocked) continue;
+      ctx.beginPath();
+      ctx.moveTo(s.a.x, s.a.y);
+      ctx.lineTo(s.b.x, s.b.y);
+      ctx.setLineDash([2, 6]);
+      ctx.strokeStyle = hexA(s.color, .22);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  for (const s of res.segs){
+    ctx.beginPath();
+    ctx.moveTo(s.a.x, s.a.y);
+    ctx.lineTo(s.b.x, s.b.y);
+    if (s.blocked){
+      ctx.setLineDash([6, 8]);
+      ctx.strokeStyle = 'rgba(255,86,96,.85)';
+      ctx.lineWidth = 2;
+    } else {
+      const jam = s.jammed && G.state === 'run';
+      ctx.strokeStyle = jam ? 'rgba(255,196,70,.7)' : hexA(s.color, .6);
+      ctx.lineWidth = G.state === 'run' ? 3 : 2.5;
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  if (G.state === 'run' && res.ok){
+    const SPACING = 24;
+    const phase = (G.t * 170) % SPACING;
+    ctx.shadowBlur = 10;
+    for (const s of res.segs){
+      if (s.d < 1) continue;
+      ctx.fillStyle = s.color;
+      ctx.shadowColor = s.color;
+      const n = Math.floor(s.d / SPACING);
+      for (let k = 0; k <= n; k++){
+        const tt = (k * SPACING + phase) / s.d;
+        if (tt > 1) continue;
+        const x = s.a.x + (s.b.x - s.a.x) * tt;
+        const y = s.a.y + (s.b.y - s.a.y) * tt;
+        ctx.beginPath();
+        ctx.arc(x, y, 2.6, 0, 6.2832);
+        ctx.fill();
+      }
+    }
+    ctx.shadowBlur = 0;
+  }
+}
+
+function drawTrails(){
+  for (const r of G.relays){
+    const tr = r.trail;
+    if (tr.length < 2) continue;
+    const color = TECH[r.tech].color;
+    for (let i = 1; i < tr.length; i++){
+      const a = i / tr.length;
+      ctx.beginPath();
+      ctx.moveTo(tr[i-1].x, tr[i-1].y);
+      ctx.lineTo(tr[i].x, tr[i].y);
+      ctx.strokeStyle = hexA(color, a * 0.35);
+      ctx.lineWidth = 1 + a * 2;
+      ctx.stroke();
+    }
+  }
+}
+
+function drawSatellite(r, idx){
+  const color = TECH[r.tech].color;
+  const panelAng = r.infl ? r.ang + Math.PI/2 : G.t * 0.6 + r.ph;
+
+  ctx.save();
+  ctx.translate(r.x, r.y);
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 12;
+
+  ctx.rotate(panelAng);
+  ctx.fillStyle = hexA(color, .35);
+  ctx.strokeStyle = hexA(color, .8);
+  ctx.lineWidth = 1;
+  ctx.fillRect(-24, -5, 10, 10);
+  ctx.strokeRect(-24, -5, 10, 10);
+  ctx.fillRect(14, -5, 10, 10);
+  ctx.strokeRect(14, -5, 10, 10);
+  ctx.beginPath();
+  ctx.moveTo(-14, 0); ctx.lineTo(-4, 0);
+  ctx.moveTo(4, 0); ctx.lineTo(14, 0);
+  ctx.strokeStyle = hexA(color, .6);
+  ctx.stroke();
+
+  ctx.rotate(-panelAng);
+  ctx.beginPath();
+  ctx.arc(0, 0, 10, 0, 6.2832);
+  ctx.fillStyle = '#0a1530';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 4, 0, 6.2832);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+
+  if (r.fx && r.fx.length){
+    const pulse = 0.5 + 0.5 * Math.sin(G.t * 5);
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, 17 + pulse * 2, 0, 6.2832);
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = 'rgba(255,190,90,' + (0.5 + 0.3 * pulse) + ')';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,200,120,.9)';
+    ctx.font = '9px -apple-system,system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(r.fx.join(' · '), r.x, r.y + 27);
+  }
+
+  ctx.fillStyle = color;
+  ctx.font = 'bold 10px -apple-system,system-ui,sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(idx + 1), r.x, r.y - 22);
+}
+
+function drawRelays(){
+  for (let i = 0; i < G.relays.length; i++){
+    drawSatellite(G.relays[i], i);
+  }
+}
+
+function drawEndpoints(){
+  const c = '#38e8ff';
+
+  const eg = ctx.createRadialGradient(SRC.x, SRC.y, 2, SRC.x, SRC.y, 26);
+  eg.addColorStop(0, hexA(c, .5));
+  eg.addColorStop(1, hexA(c, 0));
+  ctx.beginPath();
+  ctx.arc(SRC.x, SRC.y, 26, 0, 6.2832);
+  ctx.fillStyle = eg;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(SRC.x, SRC.y, 16, 0, 6.2832);
+  ctx.fillStyle = '#0a1530';
+  ctx.fill();
+  ctx.strokeStyle = c;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(SRC.x, SRC.y, 5, 0, 6.2832);
+  ctx.fillStyle = c;
+  ctx.fill();
+
+  const prog = G.req > 0 ? Math.min(G.data / G.req, 1) : 0;
+  ctx.beginPath();
+  ctx.arc(TGT.x, TGT.y, 15, 0, 6.2832);
+  ctx.fillStyle = '#0a1530';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120,160,220,.3)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  if (prog > 0){
+    ctx.beginPath();
+    ctx.arc(TGT.x, TGT.y, 15, -Math.PI/2, -Math.PI/2 + prog * 6.2832);
+    ctx.strokeStyle = '#2ad8ff';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
+
+  ctx.beginPath();
+  ctx.arc(TGT.x, TGT.y, 6, 0, 6.2832);
+  ctx.fillStyle = '#2ad8ff';
+  ctx.fill();
+}
+
+// ==========================================
+// ЦИКЛ И ЗАПУСК
+// ==========================================
+let last = 0;
+function loop(t){
+  const dt = last ? Math.min((t - last) / 1000, 0.05) : 0.016;
+  last = t;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+canvas.addEventListener('pointerdown', function(e){
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect();
+  tryPlace(e.clientX - r.left, e.clientY - r.top);
+}, { passive:false });
+
+$('startBtn').addEventListener('click', function(){
+  if (G.state !== 'edit') return;
+  const chk = getSegs();
+  if (!chk.ok){ toast('Нет маршрута: спутники слишком далеко или за препятствием'); return; }
+  for (const r of G.relays) r.charge = TECH[r.tech].battery;
+  G.state = 'run';
+  G.data = 0; G.time = 0;
+  Snd.sfx('start');
+  Snd.runStart();
+  Snd.setIntensity(1);
+  updateHUD();
+});
+
+$('resetBtn').addEventListener('click', function(){
+  if (G.state === 'run') return;
+  Snd.sfx('click');
+  G.relays = [];
+  G.data = 0; G.time = 0;
+  G.state = 'edit';
+  updateHUD();
+});
+
+$('undoBtn').addEventListener('click', function(){
+  if (G.state === 'run') return;
+  Snd.sfx('click');
+  if (G.relays.length > 0){
+    G.relays.pop();
+    updateHUD();
+  }
+});
+
+$('ovBtn').addEventListener('click', function(){
+  const act = this.dataset.act;
+  $('overlay').classList.remove('show');
+  if (act === 'next') buildLevel(G.lvl + 1);
+  else if (act === 'retry') buildLevel(G.lvl);
+  else buildLevel(0);
+});
+
+$('ovAlt').addEventListener('click', function(){
+  $('overlay').classList.remove('show');
+  openTable();
+});
+
+$('menuBtn').addEventListener('click', function(){ Snd.sfx('click'); openTable(); });
+$('tableClose').addEventListener('click', function(){
+  $('tableOv').classList.remove('show');
+});
+
+window.addEventListener('resize', function(){ setTimeout(resize, 100); });
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 250); });
+if (window.visualViewport){
+  window.visualViewport.addEventListener('resize', function(){ setTimeout(resize, 100); });
+}
+
+// Браузеры разрешают звук только после касания — включаем музыку на первом
+function unlockAudio(){ Snd.init(); }
+document.addEventListener('pointerdown', unlockAudio, true);
+document.addEventListener('touchstart', unlockAudio, { capture:true, passive:true });
+
+const sndBtn = $('sndBtn');
+function syncSndBtn(){ sndBtn.textContent = Snd.isMuted() ? '🔇' : '🔊'; }
+sndBtn.addEventListener('click', function(){
+  Snd.init();
+  Snd.toggle();
+  syncSndBtn();
+});
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden) Snd.pause(); else Snd.resume();
+});
+syncSndBtn();
+
+function boot(){
+  try {
+    buildTechButtons();
+    resize();
+    buildLevel(0);
+    render();
+    setTimeout(function(){ resize(); render(); }, 200);
+    setTimeout(function(){ resize(); render(); }, 500);
+    requestAnimationFrame(function(t){ last = t; requestAnimationFrame(loop); });
+  } catch(e) {
+    console.error(e);
+    document.body.innerHTML = '<div style="color:#fff;padding:20px;font-size:16px;background:#000;height:100vh;">Ошибка запуска: ' + e.message + '</div>';
+  }
+}
+
+if (document.readyState === 'complete' || document.readyState === 'interactive'){
+  setTimeout(boot, 50);
+} else {
+  window.addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 50); });
+}
+
+})();
+</script>
+</body>
+</html>
