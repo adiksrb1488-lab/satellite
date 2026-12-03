@@ -216,7 +216,7 @@ const TMA = (function(){
 })();
 
 // ==========================================
-// ТЕХНОЛОГИИ И УРОВНИ (из levels.js)
+// ТЕХНОЛОГИИ И УРОВНИ
 // ==========================================
 const TECH = {
   radio:    { name:'Радио',    icon:'📡', rate:1.0, range:260, battery:25, jam:0.7, pass:false, color:'#38e8ff', sub:'×1 · 260м · 25с' },
@@ -239,7 +239,19 @@ function quotaFor(levelIdx){
 const LEVELS = window.GAME_LEVELS || [];
 
 // ==========================================
-// ПРОГРЕСС (СОХРАНЕНИЕ В LOCALSTORAGE)
+// МАСШТАБ МИРА ОТ УРОВНЯ К УРОВНЮ
+// Объекты на каждом следующем уровне чуть меньше — мир «растёт».
+// Спутники и СРЦ/ЦЕЛЬ фиксированы (иначе их не нажать).
+// ==========================================
+function levelScale(idx){
+  const N = LEVELS.length;
+  if (N <= 1) return 1;
+  const t = Math.max(0, Math.min(1, idx / (N - 1)));
+  return 1 - 0.45 * Math.pow(t, 0.9); // 1.00 → 0.55
+}
+
+// ==========================================
+// ПРОГРЕСС
 // ==========================================
 const PROG_KEY = 'kv_prog_v1';
 const PROG = (function(){
@@ -559,7 +571,7 @@ let stars = [];
 
 const G = {
   lvl: 0, brush: 'radio', quota: quotaFor(0), relays: [], bodies: [],
-  state: 'edit', data: 0, time: 0, req: 8, t: 0
+  state: 'edit', data: 0, time: 0, req: 8, t: 0, scale: 1
 };
 
 function syncTmaUI(){
@@ -642,15 +654,21 @@ function layoutWorld(){
   SRC.x = PLAY.cx; SRC.y = PLAY.bottom - 10;
   TGT.x = PLAY.cx; TGT.y = PLAY.top + 20;
 
+  // Масштаб текущего уровня: тела уменьшаются с прогрессом.
+  const SC = G.scale || 1;
+
   for (const b of G.bodies){
     b.baseX = b.x * W;
     b.baseY = PLAY.top + b.y * PLAY.h;
-    b.amp = (b.mx || 0) * W;
-    b.pr = b.r * W;
-    b.mass = b.t === 'quasar' ? 0 :
-      b.pr * b.pr * (b.t === 'blackhole' ? 1.5 : 1) * (1 + (b.g || 0) * 0.5);
-    b.inf = b.pr * 4 + 50;
-    if (b.jr != null) b.pjr = b.jr * W;
+    b.amp = (b.mx || 0) * W * SC;
+    b.pr = b.r * W * SC;
+    if (b.jr != null) b.pjr = b.jr * W * SC;
+
+    // Плотность: у Чёрной дыры ×9, у планет — модулируется полем g.
+    // Это исправляет прежнюю ошибку, когда Юпитер «тянул» сильнее Дыры.
+    const dens = b.t === 'blackhole' ? 9 : (1 + (b.g || 0) * 0.6);
+    b.mass = b.pr * b.pr * dens;
+    b.inf = Math.sqrt(b.mass) * 3 + 50 * SC;
     b.zone = b.t === 'quasar' ? b.pjr : b.inf;
   }
   fixOverlaps();
@@ -698,6 +716,7 @@ function buildLevel(i){
   const L = LEVELS[i];
   G.req = L.req;
   G.quota = quotaFor(i);
+  G.scale = levelScale(i);
   G.data = 0; G.time = 0;
   G.relays = [];
   G.state = 'edit';
@@ -968,7 +987,12 @@ function orbitSetup(relay, x, y){
   relay.infl = list;
   relay.rad = Math.hypot(x - cx, y - cy) || 1;
   relay.ang = Math.atan2(y - cy, x - cx);
-  relay.speed = Math.min(1.3, Math.max(0.35, 4.6 / Math.sqrt(relay.rad / 10)));
+
+  // Кеплер: ω ∝ r^(–3/2). Опорная орбита 80px ≈ 1.4 рад/с.
+  const r = Math.max(relay.rad, 18);
+  relay.speed = Math.max(0.25, Math.min(1.9,
+    1.4 * Math.pow(80 / r, 1.5)
+  ));
 }
 
 function pushOut(r){
